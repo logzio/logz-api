@@ -265,6 +265,47 @@ tags:
 
 
       Note: Logs that are dropped by drop filters are still archived and can be restored. You can temporarily disable drop filters to restore the data.
+  - name: Parsing
+    description: >-
+      Use these API requests to parse the logs of a log type with a [Sawmill](https://github.com/logzio/sawmill/wiki)
+      pipeline: create, version, activate, deactivate, restore and delete parsing pipelines, and validate a pipeline
+      before you create it. The same pipelines are listed in the Logz.io app, in the Parsing Rules Hub.
+
+
+      The pipeline management requests must be run with an API token that has the **Admin** role. API tokens created
+      before token roles were introduced have the same permissions as Admin.
+
+
+      A pipeline that passes validation is in use as soon as it's created. A pipeline that breaks any of the rules
+      below is rejected with 400 and isn't saved. To run a pipeline that needs anything else, contact Logz.io support.
+
+
+      **Supported processors:** `grok`, `kv`, `json` and `addField`.
+
+
+      **Supported conditions:** `matchRegex` and `hasValue`. `and`, `or` and `not` can combine them, but can't
+      contain another `and`, `or` or `not`.
+
+
+      **Rules for each step.** Every step is checked, including the steps in `onTrue`, `onFalse`, `onSuccess` and
+      `onFailure`:
+
+      * `grok`: `field` and at least one pattern are required. Every pattern starts with `^`, doesn't start with `%{GREEDYDATA}`, has at most one `%{GREEDYDATA}` and at most five `%{DATA}`, and uses only [standard Grok pattern names](https://github.com/hpcugent/logstash-patterns/blob/master/files/grok-patterns.json).
+
+      * `kv`: `field` and `includeKeys` are required. `targetField` is optional: without it, the keys are written at the root of the log.
+
+      * `json`: `field` is required.
+
+      * `addField`: `path` and `value` are required.
+
+      * `matchRegex`: `field` and `regex` are required. The regex starts with `^`, doesn't start with `^.*`, and ends with `$`.
+
+      * `hasValue`: `field` and a non-empty `possibleValues` are required.
+
+      * `and`, `or`, `not`: at least one condition.
+
+
+      A pipeline needs at least one step, and an account can have up to 1,000 pipelines.
   - name: Lookups
     description: >-
       Lookups are custom lists of values that allow you to easily filter by large lists in Kibana.
@@ -7174,6 +7215,339 @@ paths:
             example: [“metering-access”,“lag-monitor”,“business-analytics-metrics”,“consul-agent”,“auth0”]
 
 
+  # ::::: PARSING PIPELINES
+  /v1/sawmill/pipelines:
+    post:
+      operationId: CreateParsingPipeline
+      summary: Create a parsing pipeline
+      description: >-
+        Creates a Sawmill pipeline that parses the logs of a log type, and returns it. The pipeline is validated
+        against the rules in the Parsing section first: if it breaks any of them, the request returns 400 and nothing
+        is saved. A valid pipeline with `enabled` true parses new logs of its log type right away.
+
+
+        To change the parsing of a log type that already has a pipeline, [create a new
+        version](https://api-docs.logz.io/docs/logz/create-parsing-pipeline-version) of that pipeline.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/ParsingPipelineRequest'
+      responses:
+        200:
+          description: successful operation. Returns the created pipeline.
+          schema:
+            $ref: '#/definitions/ParsingPipeline'
+        400:
+          description: >-
+            Bad Request. The pipeline breaks a rule (errorCode `SAWMILL_PIPELINE/INVALID_DEFINITION`, with each
+            problem in `parameters.violations`), or the account already has 1,000 pipelines.
+          schema:
+            $ref: '#/definitions/ParsingPipelineInvalidDefinitionError'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+
+  /v1/sawmill/pipelines/search:
+    post:
+      operationId: SearchParsingPipelines
+      summary: Search parsing pipelines
+      description: >-
+        Returns the parsing pipelines of the account, each with its current version and up to 5 previous versions.
+        The results also include the built-in Logz.io pipelines (`createdBy` is LOGZ), which can't be changed. Send
+        an empty object to get the first page of all the pipelines.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/ParsingPipelineSearchRequest'
+      responses:
+        200:
+          description: successful operation
+          schema:
+            $ref: '#/definitions/ParsingPipelineSearchResponse'
+        400:
+          description: Bad Request. An unknown sort field, or a page number or size below 1.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+
+  /v1/sawmill/pipelines/{id}:
+    get:
+      operationId: GetParsingPipeline
+      summary: Get a parsing pipeline
+      description: >-
+        Returns a parsing pipeline with its previous versions.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the pipeline. Get it from [Search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+      responses:
+        200:
+          description: successful operation
+          schema:
+            $ref: '#/definitions/ParsingPipeline'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no pipeline with this id.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+    post:
+      operationId: CreateParsingPipelineVersion
+      summary: Create a new version of a parsing pipeline
+      description: >-
+        Saves a new version of a parsing pipeline and returns it. The new version gets a new `id`, which becomes the
+        pipeline's id, and the version it replaces moves to `previousVersions`. The new version keeps the pipeline's
+        current state: it parses logs right away if the pipeline is active. The `enabled` field of the request is
+        ignored.
+
+
+        The new version is validated against the rules in the Parsing section first: if it breaks any of them, the
+        request returns 400, nothing is saved, and the current version keeps parsing.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the pipeline's current version. Get it from [Search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/ParsingPipelineRequest'
+      responses:
+        200:
+          description: successful operation. Returns the new version.
+          schema:
+            $ref: '#/definitions/ParsingPipeline'
+        400:
+          description: >-
+            Bad Request. The pipeline breaks a rule (errorCode `SAWMILL_PIPELINE/INVALID_DEFINITION`, with each
+            problem in `parameters.violations`), or the account already has 1,000 pipelines.
+          schema:
+            $ref: '#/definitions/ParsingPipelineInvalidDefinitionError'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no pipeline with this id for the `logType` in the request.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+    delete:
+      operationId: DeleteParsingPipeline
+      summary: Delete a parsing pipeline
+      description: >-
+        Deletes a parsing pipeline with all its previous versions. Its log type is no longer parsed by it.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the pipeline's current version. Get it from [Search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+      responses:
+        204:
+          description: successful operation
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no pipeline with this id.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+
+  /v1/sawmill/pipelines/{id}/activate:
+    post:
+      operationId: ActivateParsingPipeline
+      summary: Activate a parsing pipeline
+      description: >-
+        Starts parsing new logs of the pipeline's log type with the pipeline. A pipeline that isn't in use yet is
+        validated again first, against the current rules in the Parsing section: if it breaks any of them, the
+        request returns 400 and the pipeline isn't activated.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the pipeline's current version. Get it from [Search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+      responses:
+        204:
+          description: successful operation
+        400:
+          description: >-
+            Bad Request. The pipeline breaks a rule (errorCode `SAWMILL_PIPELINE/INVALID_DEFINITION`, with each
+            problem in `parameters.violations`).
+          schema:
+            $ref: '#/definitions/ParsingPipelineInvalidDefinitionError'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no pipeline with this id.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+
+  /v1/sawmill/pipelines/{id}/deactivate:
+    post:
+      operationId: DeactivateParsingPipeline
+      summary: Deactivate a parsing pipeline
+      description: >-
+        Stops parsing the logs of the pipeline's log type with the pipeline. The pipeline is kept; activate it to
+        start parsing again.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the pipeline's current version. Get it from [Search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+      responses:
+        204:
+          description: successful operation
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no pipeline with this id, or the pipeline was never activated.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+
+  /v1/sawmill/pipelines/{id}/restore:
+    post:
+      operationId: RestoreParsingPipelineVersion
+      summary: Restore a previous version of a parsing pipeline
+      description: >-
+        Saves a copy of a previous version as the pipeline's new current version. The new version gets a new `id` and
+        keeps the pipeline's current state: it parses logs right away if the pipeline is active. To get the new id,
+        [search parsing pipelines](https://api-docs.logz.io/docs/logz/search-parsing-pipelines).
+
+
+        The previous version is validated again first, against the current rules in the Parsing section: if it breaks
+        any of them, the request returns 400 and nothing changes.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: string
+          description: The `id` of the previous version, from the pipeline's `previousVersions`.
+      responses:
+        204:
+          description: successful operation
+        400:
+          description: >-
+            Bad Request. The previous version breaks a rule (errorCode `SAWMILL_PIPELINE/INVALID_DEFINITION`, with
+            each problem in `parameters.violations`).
+          schema:
+            $ref: '#/definitions/ParsingPipelineInvalidDefinitionError'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+        404:
+          description: Not Found. The account has no previous version with this id. The id of a current version also returns 404.
+          schema:
+            $ref: '#/definitions/ParsingPipelineError'
+
+  /v1/sawmill/pipeline-validation:
+    post:
+      operationId: ValidateParsingPipeline
+      summary: Validate a parsing pipeline
+      description: >-
+        Checks a Sawmill pipeline definition against the rules in the Parsing section without saving it, and returns
+        each problem with the step it's in. Creating a pipeline runs the same checks.
+
+
+        Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+
+        Please ensure to change the region in the URL to match your account's region.
+      tags:
+        - Parsing
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            type: object
+            required:
+              - body
+            properties:
+              body:
+                type: string
+                description: The Sawmill pipeline definition, as a JSON string.
+                example: >-
+                  {"steps":[{"grok":{"config":{"field":"message","patterns":["%{GREEDYDATA:all}"]}}}]}
+      responses:
+        200:
+          description: >-
+            successful operation. The status is VALID, or INVALID with the problems found. A body that isn't valid
+            JSON returns INVALID with "Could not validate the pipeline body".
+          schema:
+            $ref: '#/definitions/ParsingPipelineValidationResponse'
+        403:
+          description: Forbidden. The API token in the request does not have the Admin role.
+
   # ::::: Alerts V2 
   /v2/alerts:
     get:
@@ -14051,6 +14425,225 @@ definitions:
         format: int32
         description: Logz.io sub account ID.
         example: 160343
+
+  # ::::: PARSING PIPELINES DEFINITIONS
+  ParsingPipelineRequest:
+    type: object
+    required:
+      - logType
+      - body
+    properties:
+      logType:
+        type: string
+        description: The log type the pipeline parses. Up to 128 characters.
+        example: my-app
+      name:
+        type: string
+        description: Up to 255 characters.
+        example: my-app key-value parsing
+      description:
+        type: string
+        description: Up to 255 characters.
+        example: Extracts the level and user from the message
+      enabled:
+        type: boolean
+        default: true
+        description: >-
+          When creating a pipeline: true starts parsing the log type right away, false only saves the pipeline;
+          activate it later. Ignored when creating a new version, which keeps the pipeline's current state.
+      body:
+        type: string
+        description: >-
+          The Sawmill pipeline definition, as a JSON string. See the rules in the Parsing section.
+        example: >-
+          {"steps":[{"kv":{"config":{"field":"message","targetField":"kv","includeKeys":["level","user"]}}}]}
+
+  ParsingPipeline:
+    type: object
+    properties:
+      id:
+        type: string
+        description: >-
+          The id of this version of the pipeline. Every new version gets a new id, which becomes the pipeline's id.
+        example: 4f6c2b1e-8d3a-4c5e-9b7f-1a2b3c4d5e6f
+      logType:
+        type: string
+        example: my-app
+      name:
+        type: string
+        example: my-app key-value parsing
+      description:
+        type: string
+        example: Extracts the level and user from the message
+      enabled:
+        type: boolean
+        description: Whether the pipeline parses the logs of its log type.
+        example: true
+      body:
+        type: string
+        description: The Sawmill pipeline definition, as a JSON string.
+        example: >-
+          {"steps":[{"kv":{"config":{"field":"message","targetField":"kv","includeKeys":["level","user"]}}}]}
+      status:
+        type: string
+        enum: [ ACTIVE, PENDING ]
+        description: >-
+          ACTIVE for every pipeline created through the API. PENDING only appears on pipelines that were submitted for
+          review by Logz.io support before pipelines became self-service.
+        example: ACTIVE
+      createdBy:
+        type: string
+        description: The full name of the user who created this version. LOGZ marks a built-in Logz.io pipeline, which can't be changed.
+        example: Jane Doe
+      createdAt:
+        type: string
+        format: date-time
+        example: '2026-12-13T10:15:30Z'
+      previousVersions:
+        type: array
+        description: Up to 5 previous versions, newest first.
+        items:
+          $ref: '#/definitions/ParsingPipelineVersion'
+
+  ParsingPipelineVersion:
+    type: object
+    properties:
+      id:
+        type: string
+        description: The id of the version. Use it to restore the version.
+        example: 0a9b8c7d-6e5f-4a3b-2c1d-0e9f8a7b6c5d
+      createdAt:
+        type: string
+        format: date-time
+        example: '2026-12-10T08:00:00Z'
+      status:
+        type: string
+        enum: [ ACTIVE, PENDING ]
+        example: ACTIVE
+      createdBy:
+        type: string
+        example: Jane Doe
+
+  ParsingPipelineSearchRequest:
+    type: object
+    properties:
+      searchTerm:
+        type: string
+        description: Returns the pipelines whose name, log type or description contains this text, case ignored.
+        example: my-app
+      sort:
+        type: array
+        items:
+          type: object
+          required:
+            - field
+          properties:
+            field:
+              type: string
+              enum: [ logType, name, status, createdAt, createdBy ]
+            descending:
+              type: boolean
+              default: false
+      pagination:
+        type: object
+        properties:
+          pageNumber:
+            type: integer
+            minimum: 1
+            default: 1
+          pageSize:
+            type: integer
+            minimum: 1
+            default: 25
+
+  ParsingPipelineSearchResponse:
+    type: object
+    properties:
+      total:
+        type: integer
+        description: The number of pipelines that match the search.
+        example: 1
+      results:
+        type: array
+        items:
+          type: object
+          properties:
+            currentVersion:
+              $ref: '#/definitions/ParsingPipeline'
+      pagination:
+        type: object
+        properties:
+          pageNumber:
+            type: integer
+            example: 1
+          pageSize:
+            type: integer
+            example: 25
+
+  ParsingPipelineViolation:
+    type: object
+    properties:
+      type:
+        type: string
+        enum: [ UNSUPPORTED_PROCESSOR, UNSUPPORTED_CONDITION, INVALID_DEFINITION ]
+        example: INVALID_DEFINITION
+      step:
+        type: string
+        description: Where in the pipeline the problem is, outermost step first. Absent when it concerns the whole pipeline.
+        example: Invalid processor pipeline step[0] -> 'grok' processor -> pattern[0]
+      details:
+        type: string
+        example: >-
+          The pattern is too greedy. Match the log samples accurately and avoid using unnecessary patterns to ensure
+          optimal performance in your account.
+
+  ParsingPipelineValidationResponse:
+    type: object
+    properties:
+      status:
+        type: string
+        enum: [ VALID, INVALID ]
+        example: INVALID
+      violations:
+        type: array
+        description: Only when the status is INVALID.
+        items:
+          $ref: '#/definitions/ParsingPipelineViolation'
+
+  ParsingPipelineInvalidDefinitionError:
+    type: object
+    properties:
+      errorCode:
+        type: string
+        example: SAWMILL_PIPELINE/INVALID_DEFINITION
+      message:
+        type: string
+        example: >-
+          Invalid pipeline definition: 1. Invalid processor pipeline step[0] -> Unsupported processor type 'xml'.
+          Supported processors: addField, grok, json, kv. Contact support if you need it
+      requestId:
+        type: string
+        description: The ID of the request, for Logz.io support
+      parameters:
+        type: object
+        properties:
+          violations:
+            type: array
+            items:
+              $ref: '#/definitions/ParsingPipelineViolation'
+
+  ParsingPipelineError:
+    type: object
+    properties:
+      errorCode:
+        type: string
+        example: Not Found
+      message:
+        type: string
+        example: Pipeline with id '4f6c2b1e-8d3a-4c5e-9b7f-1a2b3c4d5e6f' not found
+      requestId:
+        type: string
+        description: The ID of the request, for Logz.io support
 
   # ::::: TIMELESS ACCOUNTS DEFINITIONS
   TimelessAccountError:

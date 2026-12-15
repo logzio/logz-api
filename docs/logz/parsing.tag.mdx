@@ -1,0 +1,39 @@
+---
+id: parsing
+title: "Parsing"
+description: "Parsing"
+custom_edit_url: null
+---
+
+
+
+Use these API requests to parse the logs of a log type with a [Sawmill](https://github.com/logzio/sawmill/wiki) pipeline: create, version, activate, deactivate, restore and delete parsing pipelines, and validate a pipeline before you create it. The same pipelines are listed in the Logz.io app, in the Parsing Rules Hub.
+
+The pipeline management requests must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+A pipeline that passes validation is in use as soon as it's created. A pipeline that breaks any of the rules below is rejected with 400 and isn't saved. To run a pipeline that needs anything else, contact Logz.io support.
+
+**Supported processors:** `grok`, `kv`, `json` and `addField`.
+
+**Supported conditions:** `matchRegex` and `hasValue`. `and`, `or` and `not` can combine them, but can't contain another `and`, `or` or `not`.
+
+**Rules for each step.** Every step is checked, including the steps in `onTrue`, `onFalse`, `onSuccess` and `onFailure`:
+* `grok`: `field` and at least one pattern are required. Every pattern starts with `^`, doesn't start with `%{GREEDYDATA}`, has at most one `%{GREEDYDATA}` and at most five `%{DATA}`, and uses only [standard Grok pattern names](https://github.com/hpcugent/logstash-patterns/blob/master/files/grok-patterns.json).
+* `kv`: `field` and `includeKeys` are required. `targetField` is optional: without it, the keys are written at the root of the log.
+* `json`: `field` is required.
+* `addField`: `path` and `value` are required.
+* `matchRegex`: `field` and `regex` are required. The regex starts with `^`, doesn't start with `^.*`, and ends with `$`.
+* `hasValue`: `field` and a non-empty `possibleValues` are required.
+* `and`, `or`, `not`: at least one condition.
+
+A pipeline needs at least one step, and an account can have up to 1,000 pipelines.
+
+
+
+```mdx-code-block
+import DocCardList from '@theme/DocCardList';
+import {useCurrentSidebarCategory} from '@docusaurus/theme-common';
+
+<DocCardList items={useCurrentSidebarCategory().items}/>
+```
+      

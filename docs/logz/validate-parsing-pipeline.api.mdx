@@ -1,0 +1,54 @@
+---
+id: validate-parsing-pipeline
+title: "Validate a parsing pipeline"
+description: "Checks a Sawmill pipeline definition against the rules in the Parsing section without saving it, and returns each problem with the step it's in. Creating a pipeline runs the same checks."
+sidebar_label: "Validate a parsing pipeline"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/logz/logz-io-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import ApiTabs from "@theme/ApiTabs";
+import DiscriminatorTabs from "@theme/DiscriminatorTabs";
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import SecuritySchemes from "@theme/ApiExplorer/SecuritySchemes";
+import MimeTabs from "@theme/MimeTabs";
+import ParamsItem from "@theme/ParamsItem";
+import ResponseSamples from "@theme/ResponseSamples";
+import SchemaItem from "@theme/SchemaItem";
+import SchemaTabs from "@theme/SchemaTabs";
+import Markdown from "@theme/Markdown";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+
+<h1 className={"openapi__heading"}>Validate a parsing pipeline</h1>
+
+<MethodEndpoint method={"post"} path={"/v1/sawmill/pipeline-validation"}></MethodEndpoint>
+
+
+
+Checks a Sawmill pipeline definition against the rules in the Parsing section without saving it, and returns each problem with the step it's in. Creating a pipeline runs the same checks.
+
+Must be run with an API token that has the **Admin** role. API tokens created before token roles were introduced have the same permissions as Admin.
+
+Please ensure to change the region in the URL to match your account's region.
+
+## Request
+
+<MimeTabs className={"openapi-tabs__mime"}><TabItem label={"application/json"} value={"application/json-schema"}><details style={{}} className={"openapi-markdown__details mime"} data-collapsed={false} open={true}><summary style={{}} className={"openapi-markdown__details-summary-mime"}><h3 className={"openapi-markdown__details-summary-header-body"}>Body</h3><strong className={"openapi-schema__required"}>required</strong></summary><div style={{"textAlign":"left","marginLeft":"1rem"}}></div><ul style={{"marginLeft":"1rem"}}><SchemaItem collapsible={false} name={"body"} required={true} schemaName={"string"} qualifierMessage={undefined} schema={{"type":"string","description":"The Sawmill pipeline definition, as a JSON string.","example":"{\"steps\":[{\"grok\":{\"config\":{\"field\":\"message\",\"patterns\":[\"%{GREEDYDATA:all}\"]}}}]}"}}></SchemaItem></ul></details></TabItem></MimeTabs><div><div><ApiTabs label={undefined} id={undefined}><TabItem label={"200"} value={"200"}><div>
+
+successful operation. The status is VALID, or INVALID with the problems found. A body that isn't valid JSON returns INVALID with "Could not validate the pipeline body".
+
+</div><div><MimeTabs className={"openapi-tabs__mime"} schemaType={"response"}><TabItem label={"application/json"} value={"application/json"}><SchemaTabs className={"openapi-tabs__schema"}><TabItem label={"Schema"} value={"Schema"}><details style={{}} className={"openapi-markdown__details response"} data-collapsed={false} open={true}><summary style={{}} className={"openapi-markdown__details-summary-response"}><strong>Schema</strong></summary><div style={{"textAlign":"left","marginLeft":"1rem"}}></div><ul style={{"marginLeft":"1rem"}}><SchemaItem collapsible={false} name={"status"} required={false} schemaName={"string"} qualifierMessage={"**Possible values:** [`VALID`, `INVALID`]"} schema={{"type":"string","enum":["VALID","INVALID"],"example":"INVALID"}}></SchemaItem><SchemaItem collapsible={true} className={"schemaItem"}><details style={{}} className={"openapi-markdown__details"}><summary style={{}}><span className={"openapi-schema__container"}><strong className={"openapi-schema__property"}>violations</strong><span className={"openapi-schema__name"}> object[]</span></span></summary><div style={{"marginLeft":"1rem"}}><div style={{"marginTop":".5rem","marginBottom":".5rem"}}>
+
+Only when the status is INVALID.
+
+</div><li><div style={{"fontSize":"var(--ifm-code-font-size)","opacity":"0.6","marginLeft":"-.5rem","paddingBottom":".5rem"}}>Array [</div></li><SchemaItem collapsible={false} name={"type"} required={false} schemaName={"string"} qualifierMessage={"**Possible values:** [`UNSUPPORTED_PROCESSOR`, `UNSUPPORTED_CONDITION`, `INVALID_DEFINITION`]"} schema={{"type":"string","enum":["UNSUPPORTED_PROCESSOR","UNSUPPORTED_CONDITION","INVALID_DEFINITION"],"example":"INVALID_DEFINITION"}}></SchemaItem><SchemaItem collapsible={false} name={"step"} required={false} schemaName={"string"} qualifierMessage={undefined} schema={{"type":"string","description":"Where in the pipeline the problem is, outermost step first. Absent when it concerns the whole pipeline.","example":"Invalid processor pipeline step[0] -> 'grok' processor -> pattern[0]"}}></SchemaItem><SchemaItem collapsible={false} name={"details"} required={false} schemaName={"string"} qualifierMessage={undefined} schema={{"type":"string","example":"The pattern is too greedy. Match the log samples accurately and avoid using unnecessary patterns to ensure optimal performance in your account."}}></SchemaItem><li><div style={{"fontSize":"var(--ifm-code-font-size)","opacity":"0.6","marginLeft":"-.5rem"}}>]</div></li></div></details></SchemaItem></ul></details></TabItem><TabItem label={"Example (from schema)"} value={"Example (from schema)"}><ResponseSamples responseExample={"{\n  \"status\": \"INVALID\",\n  \"violations\": [\n    {\n      \"type\": \"INVALID_DEFINITION\",\n      \"step\": \"Invalid processor pipeline step[0] -> 'grok' processor -> pattern[0]\",\n      \"details\": \"The pattern is too greedy. Match the log samples accurately and avoid using unnecessary patterns to ensure optimal performance in your account.\"\n    }\n  ]\n}"} language={"json"}></ResponseSamples></TabItem></SchemaTabs></TabItem></MimeTabs></div></TabItem><TabItem label={"403"} value={"403"}><div>
+
+Forbidden. The API token in the request does not have the Admin role.
+
+</div><div></div></TabItem></ApiTabs></div></div>
